@@ -1,718 +1,740 @@
-// ==========================================
-// API CONFIGURATION
-// ==========================================
+// ======================================================
+// AI INTERVIEW AGENT - FRONTEND SCRIPT
+// ======================================================
 
-const API_URL = "http://127.0.0.1:8000";
+// IMPORTANT:
+// Local + Vercel dono ke liye same-origin API.
+// Local: http://127.0.0.1:5500 + backend proxy/config
+// Deploy: same domain
+const API_URL = "";
 
-
-// ==========================================
-// GLOBAL VARIABLES
-// ==========================================
+// ======================================================
+// STATE
+// ======================================================
 
 let sessionId = null;
 let candidateId = null;
+let interviewStarted = false;
+let interviewCompleted = false;
 
+// ======================================================
+// DOM ELEMENTS
+// ======================================================
 
-// ==========================================
+const candidateInput = document.getElementById("candidateId");
+const startButton = document.getElementById("startBtn");
+
+const questionBox = document.getElementById("question");
+const answerInput = document.getElementById("answer");
+const submitButton = document.getElementById("submitBtn");
+
+const statusBox = document.getElementById("status");
+const resultBox = document.getElementById("result");
+
+// ======================================================
+// INITIAL SETUP
+// ======================================================
+
+document.addEventListener("DOMContentLoaded", () => {
+    console.log("AI Interview Agent loaded successfully.");
+
+    if (candidateInput) {
+        candidateInput.value = candidateInput.value || "CAND-001";
+    }
+
+    setInterviewState(false);
+});
+
+// ======================================================
+// SESSION ID
+// ======================================================
+
+function createSessionId() {
+    if (window.crypto && crypto.randomUUID) {
+        return crypto.randomUUID();
+    }
+
+    return (
+        "session-" +
+        Date.now() +
+        "-" +
+        Math.random().toString(36).substring(2, 10)
+    );
+}
+
+// ======================================================
+// API REQUEST HELPER
+// ======================================================
+
+async function callInterviewAPI(payload) {
+
+    const response = await fetch(`${API_URL}/api/interview`, {
+        method: "POST",
+
+        headers: {
+            "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify(payload)
+    });
+
+    let data;
+
+    try {
+        data = await response.json();
+    } catch (error) {
+        throw new Error("Server returned an invalid response.");
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            data?.detail ||
+            data?.error ||
+            `Server error: ${response.status}`
+        );
+    }
+
+    if (data.error) {
+        throw new Error(data.error);
+    }
+
+    return data;
+}
+
+// ======================================================
 // START INTERVIEW
-// ==========================================
+// ======================================================
 
 async function startInterview() {
 
-    const candidateInput =
-        document.getElementById("candidateId");
-
-    const startBtn =
-        document.getElementById("startBtn");
-
-    const startStatus =
-        document.getElementById("startStatus");
-
-
-    // Get Candidate ID
-
-    candidateId =
-        candidateInput.value.trim();
-
-
-    // Validation
+    candidateId = candidateInput?.value.trim();
 
     if (!candidateId) {
-
-        alert("Please enter Candidate ID");
-
-        candidateInput.focus();
-
+        showStatus("Please enter Candidate ID.", "error");
         return;
     }
 
+    // Create fresh session
+    sessionId = createSessionId();
 
-    // Create new session
+    interviewStarted = false;
+    interviewCompleted = false;
 
-    sessionId =
-        "SESSION-" + Date.now();
+    setLoading(startButton, true, "Starting Interview...");
 
+    clearResult();
 
-    // Disable button
-
-    startBtn.disabled = true;
-
-    startBtn.innerText =
-        "Starting Interview...";
-
-
-    startStatus.innerText =
-        "Connecting to backend...";
-
+    if (questionBox) {
+        questionBox.textContent = "Connecting to interview agent...";
+    }
 
     try {
 
-        const response = await fetch(
-            `${API_URL}/api/interview`,
-            {
+        const data = await callInterviewAPI({
 
-                method: "POST",
+            sessionId: sessionId,
 
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-
-                    sessionId: sessionId,
-
-                    candidate: {
-                        id: candidateId
-                    }
-
-                })
-
+            candidate: {
+                id: candidateId
             }
-        );
 
+        });
 
-        // Check response
-
-        if (!response.ok) {
-
-            throw new Error(
-                `Server returned ${response.status}`
-            );
-
-        }
-
-
-        const data =
-            await response.json();
-
-
-        console.log(
-            "Start Interview Response:",
-            data
-        );
-
-
-        // Backend error
-
+        // Candidate validation
         if (data.error) {
-
-            alert(data.error);
-
-            return;
+            throw new Error(data.error);
         }
 
+        interviewStarted = true;
 
-        // Display question
+        setInterviewState(true);
 
-        showQuestion(data);
+        displayQuestion(data);
 
-
-        startStatus.innerText =
-            "Interview started successfully.";
-
-
-    }
-
-    catch (error) {
-
-        console.error(
-            "Start Interview Error:",
-            error
+        showStatus(
+            "Interview started successfully.",
+            "success"
         );
 
+    } catch (error) {
 
-        alert(
-            "Backend server is not running!\n\n" +
-            "Please start your FastAPI server on port 8000."
+        console.error("Start Interview Error:", error);
+
+        interviewStarted = false;
+
+        setInterviewState(false);
+
+        showStatus(
+            error.message || "Unable to start interview.",
+            "error"
         );
 
+        if (questionBox) {
+            questionBox.textContent =
+                "Unable to start interview.";
+        }
 
-        sessionId = null;
+    } finally {
 
-
+        setLoading(
+            startButton,
+            false,
+            "Start Interview"
+        );
     }
-
-    finally {
-
-        startBtn.disabled = false;
-
-        startBtn.innerText =
-            "Start Interview";
-
-    }
-
 }
 
-
-// ==========================================
+// ======================================================
 // SUBMIT ANSWER
-// ==========================================
+// ======================================================
 
 async function submitAnswer() {
 
-    const answerBox =
-        document.getElementById("answer");
-
-    const submitBtn =
-        document.getElementById("submitBtn");
-
-
-    // Get answer
-
-    const answer =
-        answerBox.value.trim();
-
-
-    // Check interview started
-
-    if (!sessionId || !candidateId) {
-
-        alert(
-            "Please start the interview first."
+    if (!interviewStarted) {
+        showStatus(
+            "Please start the interview first.",
+            "error"
         );
-
         return;
     }
 
+    if (interviewCompleted) {
+        showStatus(
+            "Interview already completed.",
+            "error"
+        );
+        return;
+    }
 
-    // Check answer
+    const answer = answerInput?.value.trim();
 
     if (!answer) {
-
-        alert(
-            "Please enter your answer."
+        showStatus(
+            "Please enter your answer.",
+            "error"
         );
 
-        answerBox.focus();
+        answerInput?.focus();
 
         return;
     }
 
-
-    // Disable button
-
-    submitBtn.disabled = true;
-
-    submitBtn.innerText =
-        "Evaluating Answer...";
-
+    setLoading(
+        submitButton,
+        true,
+        "Evaluating..."
+    );
 
     try {
 
-        const response = await fetch(
-            `${API_URL}/api/interview`,
-            {
+        const data = await callInterviewAPI({
 
-                method: "POST",
+            sessionId: sessionId,
 
-                headers: {
-                    "Content-Type": "application/json"
-                },
+            message: answer
+        });
 
-                body: JSON.stringify({
-
-                    sessionId: sessionId,
-
-                    candidate: {
-                        id: candidateId
-                    },
-
-                    message: answer
-
-                })
-
-            }
-        );
-
-
-        // Check server response
-
-        if (!response.ok) {
-
-            throw new Error(
-                `Server returned ${response.status}`
-            );
-
+        // Clear answer after successful submission
+        if (answerInput) {
+            answerInput.value = "";
         }
 
-
-        const data =
-            await response.json();
-
-
-        console.log(
-            "Submit Answer Response:",
-            data
-        );
-
-
-        // Clear answer
-
-        answerBox.value = "";
-
-
-        // Interview completed
-
+        // Check if interview finished
         if (data.done === true) {
 
-            showFinalResult(data);
+            interviewCompleted = true;
+
+            displayCompletedResult(data);
+
+            setInterviewState(false);
+
+            showStatus(
+                "Interview completed successfully!",
+                "success"
+            );
 
             return;
         }
 
+        // Otherwise show next question
+        displayQuestion(data);
 
-        // Show next question
-
-        showQuestion(data);
-
-
-    }
-
-    catch (error) {
-
-        console.error(
-            "Submit Answer Error:",
-            error
+        showStatus(
+            "Answer submitted successfully.",
+            "success"
         );
 
+    } catch (error) {
 
-        alert(
-            "Something went wrong while submitting your answer."
+        console.error("Submit Answer Error:", error);
+
+        showStatus(
+            error.message ||
+            "Unable to submit answer.",
+            "error"
         );
 
+    } finally {
+
+        setLoading(
+            submitButton,
+            false,
+            "Submit Answer"
+        );
     }
-
-    finally {
-
-        submitBtn.disabled = false;
-
-        submitBtn.innerText =
-            "Submit Answer";
-
-    }
-
 }
 
+// ======================================================
+// DISPLAY QUESTION
+// ======================================================
 
-// ==========================================
-// SHOW QUESTION
-// ==========================================
+function displayQuestion(data) {
 
-function showQuestion(data) {
+    if (!questionBox) return;
 
-    const questionBox =
-        document.getElementById("question");
+    let questionText = data.reply || "Your question will appear here...";
 
-    const topicBox =
-        document.getElementById("topic");
+    questionBox.innerHTML = "";
 
-    const resultBox =
-        document.getElementById("result");
+    const questionElement = document.createElement("div");
 
-    const answerBox =
-        document.getElementById("answer");
+    questionElement.textContent = questionText;
 
-    const submitBtn =
-        document.getElementById("submitBtn");
+    questionBox.appendChild(questionElement);
 
+    // Topic
+    if (data.topic) {
 
-    // Show question
+        const topicElement =
+            document.createElement("small");
 
-    questionBox.innerText =
-        data.reply || "Question not available.";
+        topicElement.textContent =
+            `Topic: ${data.topic}`;
 
+        topicElement.style.display = "block";
+        topicElement.style.marginTop = "10px";
+        topicElement.style.opacity = "0.75";
 
-    // Show topic
+        questionBox.appendChild(topicElement);
+    }
 
-    const topic =
-        data.topic || "Technical Interview";
+    // Question number
+    if (data.questionNumber) {
 
+        const numberElement =
+            document.createElement("small");
 
-    const questionNumber =
-        data.questionNumber || "";
+        numberElement.textContent =
+            `Question ${data.questionNumber}`;
 
+        numberElement.style.display = "block";
+        numberElement.style.marginTop = "5px";
+        numberElement.style.opacity = "0.75";
 
-    topicBox.innerText =
-        `Topic: ${topic} | Question: ${questionNumber}`;
+        questionBox.appendChild(numberElement);
+    }
 
+    // Previous answer feedback
+    if (data.feedback) {
 
-    // Clear previous result
+        const feedbackElement =
+            document.createElement("div");
+
+        feedbackElement.textContent =
+            `Feedback: ${data.feedback}`;
+
+        feedbackElement.style.marginTop = "12px";
+        feedbackElement.style.color = "#60a5fa";
+
+        questionBox.appendChild(feedbackElement);
+    }
+
+    // Score
+    if (typeof data.score === "number") {
+
+        const scoreElement =
+            document.createElement("div");
+
+        scoreElement.textContent =
+            `Score: ${data.score}/10`;
+
+        scoreElement.style.marginTop = "5px";
+        scoreElement.style.color = "#4ade80";
+
+        questionBox.appendChild(scoreElement);
+    }
+
+    if (answerInput) {
+        answerInput.disabled = false;
+        answerInput.focus();
+    }
+}
+
+// ======================================================
+// FINAL RESULT
+// ======================================================
+
+function displayCompletedResult(data) {
+
+    if (!questionBox) return;
+
+    questionBox.innerHTML = "";
+
+    const completedTitle =
+        document.createElement("h3");
+
+    completedTitle.textContent =
+        "🎉 Interview Completed!";
+
+    completedTitle.style.color = "#60a5fa";
+
+    questionBox.appendChild(completedTitle);
+
+    // Overall score
+    if (typeof data.finalScore === "number") {
+
+        const score =
+            document.createElement("div");
+
+        score.textContent =
+            `Overall Score: ${data.finalScore}/10`;
+
+        score.style.fontSize = "24px";
+        score.style.fontWeight = "bold";
+        score.style.color = "#4ade80";
+        score.style.marginTop = "15px";
+
+        questionBox.appendChild(score);
+    }
+
+    // Performance
+    if (data.performance) {
+
+        const performance =
+            document.createElement("p");
+
+        performance.textContent =
+            `Performance: ${data.performance}`;
+
+        performance.style.marginTop = "12px";
+
+        questionBox.appendChild(performance);
+    }
+
+    // Recommendation
+    if (data.recommendation) {
+
+        const recommendation =
+            document.createElement("p");
+
+        recommendation.textContent =
+            `Recommendation: ${data.recommendation}`;
+
+        recommendation.style.marginTop = "8px";
+
+        questionBox.appendChild(recommendation);
+    }
+
+    // Total questions
+    if (data.totalQuestions) {
+
+        const total =
+            document.createElement("p");
+
+        total.textContent =
+            `Total Questions: ${data.totalQuestions}`;
+
+        total.style.marginTop = "8px";
+
+        questionBox.appendChild(total);
+    }
+
+    // Disable answer section
+    if (answerInput) {
+
+        answerInput.disabled = true;
+
+        answerInput.placeholder =
+            "Interview completed.";
+    }
+
+    if (submitButton) {
+        submitButton.disabled = true;
+    }
+
+    // Also render separate result section if available
+    renderResultCard(data);
+}
+
+// ======================================================
+// RESULT CARD
+// ======================================================
+
+function renderResultCard(data) {
+
+    if (!resultBox) return;
 
     resultBox.innerHTML = "";
 
+    const title =
+        document.createElement("h3");
 
-    // Make answer box visible
-
-    answerBox.style.display =
-        "block";
-
-
-    // Make submit button visible
-
-    submitBtn.style.display =
-        "block";
-
-
-    // Show feedback if available
-
-    if (
-        data.feedback !== undefined &&
-        data.feedback !== null
-    ) {
-
-        resultBox.innerHTML = `
-
-            <div class="feedback">
-
-                <p>
-                    ${escapeHTML(data.feedback)}
-                </p>
-
-                <br>
-
-                <p>
-                    <strong>
-                        Score:
-                    </strong>
-
-                    ${data.score ?? 0}/10
-                </p>
-
-            </div>
-
-        `;
-
-    }
-
-}
-
-
-// ==========================================
-// SHOW FINAL RESULT
-// ==========================================
-
-function showFinalResult(data) {
-
-    const questionBox =
-        document.getElementById("question");
-
-    const topicBox =
-        document.getElementById("topic");
-
-    const answerBox =
-        document.getElementById("answer");
-
-    const submitBtn =
-        document.getElementById("submitBtn");
-
-    const resultBox =
-        document.getElementById("result");
-
-
-    // Question area
-
-    questionBox.innerText =
-        "🎉 Interview Completed!";
-
-
-    // Topic area
-
-    topicBox.innerText =
+    title.textContent =
         "📊 Final Interview Result";
 
+    resultBox.appendChild(title);
 
-    // Hide answer box
+    if (typeof data.finalScore === "number") {
 
-    answerBox.style.display =
-        "none";
+        const score =
+            document.createElement("div");
 
+        score.textContent =
+            `Overall Score: ${data.finalScore}/10`;
 
-    // Hide submit button
+        score.style.fontSize = "28px";
+        score.style.fontWeight = "bold";
+        score.style.color = "#4ade80";
+        score.style.margin = "15px 0";
 
-    submitBtn.style.display =
-        "none";
-
-
-    // Get overall score
-
-    const overallScore =
-        data.overallScore ?? 0;
-
-
-    // Get total questions
-
-    const totalQuestions =
-        data.totalQuestions ?? 0;
-
-
-    // Topic scores
-
-    let topicHTML = "";
-
-
-    if (
-        data.topicScores &&
-        typeof data.topicScores === "object"
-    ) {
-
-        for (
-            const topic in data.topicScores
-        ) {
-
-            const score =
-                data.topicScores[topic];
-
-
-            topicHTML += `
-
-                <div class="topic-score">
-
-                    <strong>
-                        ${escapeHTML(topic)}
-                    </strong>
-
-                    <span class="score-number">
-                        ${score}/10
-                    </span>
-
-                </div>
-
-            `;
-
-        }
-
+        resultBox.appendChild(score);
     }
 
+    if (data.performance) {
 
-    // If no topic scores
+        const performance =
+            document.createElement("p");
 
-    if (!topicHTML) {
+        performance.innerHTML =
+            `<strong>Performance:</strong> ${escapeHTML(
+                data.performance
+            )}`;
 
-        topicHTML = `
-            <p>
-                Topic-wise score is not available.
-            </p>
-        `;
-
+        resultBox.appendChild(performance);
     }
 
+    if (data.recommendation) {
 
-    // Final result HTML
+        const recommendation =
+            document.createElement("p");
 
-    resultBox.innerHTML = `
+        recommendation.innerHTML =
+            `<strong>Recommendation:</strong> ${escapeHTML(
+                data.recommendation
+            )}`;
 
-        <div class="final-result">
+        resultBox.appendChild(recommendation);
+    }
 
-            <h2>
-                🎉 Interview Completed!
-            </h2>
+    if (data.totalQuestions) {
 
+        const total =
+            document.createElement("p");
 
-            <div class="overall-score">
+        total.innerHTML =
+            `<strong>Total Questions:</strong> ${data.totalQuestions}`;
 
-                Overall Score:
-                <strong>
-                    ${overallScore}/10
-                </strong>
+        resultBox.appendChild(total);
+    }
 
-            </div>
-
-
-            <hr>
-
-
-            <div class="topic-performance">
-
-                <h3>
-                    📊 Topic Performance
-                </h3>
-
-                ${topicHTML}
-
-            </div>
-
-
-            <hr>
-
-
-            <p>
-                📝
-                <strong>
-                    Total Questions:
-                </strong>
-
-                ${totalQuestions}
-
-            </p>
-
-
-            <br>
-
-
-            <p>
-                Thank you for completing the interview!
-            </p>
-
-
-            <!-- NEW INTERVIEW -->
-
-            <button
-                class="new-interview"
-                onclick="startNewInterview()"
-            >
-                🔄 Start New Interview
-            </button>
-
-        </div>
-
-    `;
-
+    resultBox.style.display = "block";
 }
 
-
-// ==========================================
+// ======================================================
 // START NEW INTERVIEW
-// ==========================================
+// ======================================================
 
 function startNewInterview() {
 
-    // Reset variables
-
     sessionId = null;
-
     candidateId = null;
 
+    interviewStarted = false;
+    interviewCompleted = false;
 
-    // Get elements
+    if (candidateInput) {
+        candidateInput.value = "CAND-001";
+    }
 
-    const candidateInput =
-        document.getElementById("candidateId");
+    if (questionBox) {
+        questionBox.textContent =
+            "Your question will appear here...";
+    }
 
-    const questionBox =
-        document.getElementById("question");
+    if (answerInput) {
 
-    const answerBox =
-        document.getElementById("answer");
+        answerInput.value = "";
 
-    const submitBtn =
-        document.getElementById("submitBtn");
+        answerInput.disabled = true;
 
-    const topicBox =
-        document.getElementById("topic");
+        answerInput.placeholder =
+            "Type your answer here...";
+    }
 
-    const resultBox =
-        document.getElementById("result");
+    clearResult();
 
-    const startStatus =
-        document.getElementById("startStatus");
+    setInterviewState(false);
 
+    showStatus(
+        "Ready for a new interview.",
+        "success"
+    );
+}
 
-    // Reset Candidate ID
+// ======================================================
+// INTERVIEW UI STATE
+// ======================================================
 
-    candidateInput.value = "";
+function setInterviewState(started) {
 
+    if (answerInput) {
+        answerInput.disabled = !started;
+    }
 
-    // Reset question
+    if (submitButton) {
+        submitButton.disabled =
+            !started || interviewCompleted;
+    }
 
-    questionBox.innerText =
-        "Your question will appear here...";
+    if (candidateInput) {
+        candidateInput.disabled = started;
+    }
 
+    if (startButton) {
+        startButton.disabled = started;
+    }
+}
 
-    // Reset answer
+// ======================================================
+// LOADING BUTTON
+// ======================================================
 
-    answerBox.value = "";
+function setLoading(button, loading, text) {
 
-    answerBox.style.display =
-        "block";
+    if (!button) return;
 
+    button.disabled = loading;
 
-    // Show submit button
+    button.textContent = loading
+        ? text
+        : text === "Evaluating..."
+            ? "Submit Answer"
+            : "Start Interview";
+}
 
-    submitBtn.style.display =
-        "block";
+// ======================================================
+// STATUS MESSAGE
+// ======================================================
 
-    submitBtn.disabled = false;
+function showStatus(message, type = "info") {
 
-    submitBtn.innerText =
-        "Submit Answer";
+    if (!statusBox) {
 
+        // Fallback
+        console.log(`[${type}] ${message}`);
 
-    // Reset topic
+        return;
+    }
 
-    topicBox.innerText = "";
+    statusBox.textContent = message;
 
+    statusBox.style.display = "block";
 
-    // Clear result
+    if (type === "error") {
+
+        statusBox.style.color = "#f87171";
+
+    } else if (type === "success") {
+
+        statusBox.style.color = "#4ade80";
+
+    } else {
+
+        statusBox.style.color = "#60a5fa";
+    }
+}
+
+// ======================================================
+// CLEAR RESULT
+// ======================================================
+
+function clearResult() {
+
+    if (!resultBox) return;
 
     resultBox.innerHTML = "";
 
-
-    // Clear status
-
-    startStatus.innerText = "";
-
-
-    // Focus candidate ID
-
-    candidateInput.focus();
-
-
-    // Scroll to top
-
-    window.scrollTo({
-
-        top: 0,
-
-        behavior: "smooth"
-
-    });
-
+    resultBox.style.display = "none";
 }
 
-
-// ==========================================
-// ESCAPE HTML
-// ==========================================
+// ======================================================
+// HTML ESCAPE
+// ======================================================
 
 function escapeHTML(value) {
 
     if (value === null || value === undefined) {
-
         return "";
-
     }
 
+    const div = document.createElement("div");
 
-    return String(value)
+    div.textContent = String(value);
 
-        .replace(/&/g, "&amp;")
-
-        .replace(/</g, "&lt;")
-
-        .replace(/>/g, "&gt;")
-
-        .replace(/"/g, "&quot;")
-
-        .replace(/'/g, "&#039;");
-
+    return div.innerHTML;
 }
+
+// ======================================================
+// ENTER KEY SUPPORT
+// ======================================================
+
+if (answerInput) {
+
+    answerInput.addEventListener(
+        "keydown",
+        function (event) {
+
+            // Ctrl + Enter = Submit
+            if (
+                event.key === "Enter" &&
+                event.ctrlKey
+            ) {
+                event.preventDefault();
+
+                submitAnswer();
+            }
+        }
+    );
+}
+
+// ======================================================
+// BUTTON EVENT LISTENERS
+// ======================================================
+
+if (startButton) {
+
+    startButton.addEventListener(
+        "click",
+        startInterview
+    );
+}
+
+if (submitButton) {
+
+    submitButton.addEventListener(
+        "click",
+        submitAnswer
+    );
+}
+
+// ======================================================
+// GLOBAL FUNCTIONS
+// ======================================================
+
+// These allow HTML onclick="" to work too.
+
+window.startInterview = startInterview;
+
+window.submitAnswer = submitAnswer;
+
+window.startNewInterview = startNewInterview;
