@@ -1,0 +1,29 @@
+{
+  "candidates": [
+    {
+      "member": {
+        "id": "CAND-001",
+        "name": "Rohit Patel",
+        "email": "rohit@example.com"
+      },
+      "skills": [
+        "C++",
+        "DSA",
+        "Python",
+        "JavaScript"
+      ]
+    },
+    {
+      "member": {
+        "id": "CAND-002",
+        "name": "Test Candidate",
+        "email": "test@example.com"
+      },
+      "skills": [
+        "Java",
+        "SQL",
+        "Python"
+      ]
+    }
+  ]
+}

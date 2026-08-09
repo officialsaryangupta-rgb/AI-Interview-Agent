@@ -1,0 +1,28 @@
+{
+  "curriculum": [
+    {
+      "topic": "Data Structures",
+      "questions": [
+        "What is an array?",
+        "What is a linked list?",
+        "What is a stack?"
+      ]
+    },
+    {
+      "topic": "Algorithms",
+      "questions": [
+        "What is binary search?",
+        "What is time complexity?",
+        "Explain recursion."
+      ]
+    },
+    {
+      "topic": "Programming",
+      "questions": [
+        "What is OOP?",
+        "What is inheritance?",
+        "What is polymorphism?"
+      ]
+    }
+  ]
+}
