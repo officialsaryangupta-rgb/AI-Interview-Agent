@@ -1,67 +1,67 @@
 # 🤖 AI Interview Agent
 
-An AI-powered technical interview practice platform that simulates a real interview experience for students and developers.
+An interactive **AI-powered Interview Agent** designed to simulate a technical interview experience. The application allows candidates to start an interview, receive questions, submit answers, and practice their interview skills through a simple and user-friendly interface.
 
-The application asks technical questions, accepts candidate answers, evaluates their performance, and generates a final score with topic-wise analysis.
+## 🚀 Live Demo
 
----
+🔗 **Live Demo:** https://ai-interview-agent-livid.vercel.app/
 
-## 📌 About The Project
+## 📂 GitHub Repository
 
-**AI Interview Agent** is a web-based interview practice system designed to help candidates prepare for technical interviews.
-
-Instead of manually selecting questions, the candidate can start an interview session and answer questions through an interactive interface.
-
-The system evaluates answers and provides:
-
-- Question-by-question feedback
-- Individual scores
-- Topic-wise performance
-- Overall interview score
-- Total number of questions
-- Final interview report
-
-This project combines a **Frontend interface** with a **Python Backend** to create a complete full-stack interview practice application.
+🔗 **GitHub:** https://github.com/officialsaryangupta-rgb/AI-Interview-Agent
 
 ---
 
 ## ✨ Features
 
-### 👤 Candidate Management
-- Candidate ID based interview sessions
-- Unique session ID generation
-- Candidate information handling
+- 🎯 Interactive AI Interview Interface
+- 👨‍💻 Candidate-based interview flow
+- 📝 Dynamic interview questions
+- 💬 Answer submission functionality
+- 🔄 Start New Interview option
+- 📊 Structured interview workflow
+- 📱 Responsive and user-friendly UI
+- ⚡ Fast deployment using Vercel
 
-### 🎯 Interactive Interview
-- Technical questions are presented one by one
-- Candidate can submit answers directly from the browser
-- Questions are organized according to technical topics
+---
 
-### 📊 Answer Evaluation
-- Candidate answers are sent to the backend
-- Answers are evaluated by the interview system
-- Score is generated for each response
+## 🛠️ Tech Stack
 
-### 📈 Performance Analysis
-The system provides:
+### Frontend
+- HTML5
+- CSS3
+- JavaScript
 
-- Overall Score
-- Topic-wise Score
-- Total Questions
-- Individual Answer Feedback
+### Backend
+- Python
+- Flask
 
-### 🏆 Final Result
-After completing the interview, candidates receive a final performance report.
+### Data
+- JSON-based candidate and curriculum data
 
-Example:
+### Deployment
+- Vercel
+- GitHub
+
+---
+
+## 📁 Project Structure
 
 ```text
-Overall Score: 8.5/10
-
-Topic Performance:
-Data Structures     9/10
-Algorithms          8/10
-OOP                 8/10
-DBMS                9/10
-Operating Systems   8/10
-Computer Networks   8/10
+AI-Interview-Agent/
+│
+├── Backend/
+│   └── main.py
+│
+├── Data/
+│   ├── candidates.json
+│   └── curriculum.json
+│
+├── Frontend/
+│   ├── index.html
+│   ├── style.css
+│   └── script.js
+│
+├── PROMPTS.md
+├── README.md
+└── .gitignore
